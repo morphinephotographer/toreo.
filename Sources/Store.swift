@@ -8,6 +8,7 @@ final class Store {
     static let shared = Store()
 
     var transfers: [Transfer] = []
+    let webDownloads = WebDownloads()
     var preferences = Preferences.initial
     var selection: Int?
     var draft: ImportDraft?
@@ -99,7 +100,11 @@ final class Store {
     }
 
     var selected: Transfer? { transfers.first { $0.id == selection } }
-    var down: Int64 { transfers.reduce(0) { $0 + $1.rateDownload } }
+    var down: Int64 {
+        let torrents = transfers.reduce(Int64(0)) { $0 + $1.rateDownload }
+        let web = webDownloads.jobs.reduce(Int64(0)) { $0 + webDownloads.rateFor($1.id) }
+        return torrents + web + MediaSession.shared.rateNow
+    }
     var up: Int64 { transfers.reduce(0) { $0 + $1.rateUpload } }
     var active: [Transfer] { transfers.filter { !$0.paused || $0.error != 0 } }
     var downloadProgress: Double? {
@@ -275,6 +280,13 @@ final class Store {
             busy = false
             nextImport()
         }
+    }
+
+    func clearFinished(_ hashes: Set<String>, includeSeeds: Bool) async {
+        do {
+            try await engine.clearFinished(hashes, includeSeeds: includeSeeds)
+            await refresh()
+        } catch { message = error.localizedDescription }
     }
 
     func command(_ torrent: Transfer, _ method: String) {

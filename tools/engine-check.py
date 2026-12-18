@@ -3,6 +3,7 @@ import base64
 import ctypes
 import hashlib
 import http.server
+import ipaddress
 import json
 import pathlib
 import socket
@@ -25,7 +26,13 @@ def bencode(value):
     return b"d" + b"".join(bencode(key) + bencode(value[key]) for key in sorted(value)) + b"e"
 
 
+if len(sys.argv) < 3:
+    sys.exit("Usage: engine-check.py /path/to/libRillEngine.dylib <this Mac's non-loopback IPv4>")
 peer_address = sys.argv[2]
+address = ipaddress.IPv4Address(peer_address)
+# Transmission intentionally ignores tracker-announced loopback peers.
+if address.is_loopback or address.is_unspecified or address.is_multicast:
+    sys.exit("Use this Mac's non-loopback IPv4; the tracker itself stays on 127.0.0.1.")
 
 
 def free_port():

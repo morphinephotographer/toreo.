@@ -3,6 +3,7 @@ import SwiftUI
 
 @MainActor
 final class Indicators: NSObject, NSPopoverDelegate {
+    private weak var store: Store?
     private var item: NSStatusItem?
     private let popover = NSPopover()
     private var statusIcon: MenuBarIcon?
@@ -11,21 +12,20 @@ final class Indicators: NSObject, NSPopoverDelegate {
     private let completionSound: @MainActor () -> Void
 
     init(store: Store, completionSound: @escaping @MainActor () -> Void = Indicators.playCompletionSound) {
+        self.store = store
         self.completionSound = completionSound
         super.init()
         popover.behavior = .transient
         popover.delegate = self
+        popover.animates = false
         let controller = NSHostingController(rootView: LocalizedPanel(store: store, dismiss: { [weak self] in
             self?.popover.performClose(nil)
         }, contentSizeChanged: { [weak self] size in
             self?.resizeContent(to: size)
         }))
-        controller.sizingOptions = [.preferredContentSize]
+        controller.sizingOptions = []
         popover.contentViewController = controller
-        NotificationCenter.default.addObserver(self, selector: #selector(reanchorPopover),
-                                               name: NSApplication.didBecomeActiveNotification, object: NSApp)
-        NotificationCenter.default.addObserver(self, selector: #selector(reanchorPopover),
-                                               name: NSApplication.didChangeScreenParametersNotification, object: nil)
+
     }
 
     func update(from store: Store) {
@@ -33,6 +33,7 @@ final class Indicators: NSObject, NSPopoverDelegate {
             let status = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
             status.button?.target = self
             status.button?.action = #selector(togglePopover)
+            status.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
             status.button?.imagePosition = .imageOnly
             item = status
             if let button = status.button {
@@ -40,43 +41,80 @@ final class Indicators: NSObject, NSPopoverDelegate {
                 statusIcon = MenuBarIcon(button: button, completionSound: completionSound)
             }
         }
-        item?.length = store.menuBarShowsSpeeds ? NSStatusItem.variableLength : NSStatusItem.squareLength
+        let length = store.menuBarShowsSpeeds ? NSStatusItem.variableLength : NSStatusItem.squareLength
+        if item?.length != length { item?.length = length }
         statusIcon?.setShowsSpeeds(store.menuBarShowsSpeeds, download: store.down, upload: store.up)
-        statusIcon?.update(transfers: store.transfers)
+        var items = store.transfers.map {
+            MenuBarIcon.Activity(hashString: $0.hashString, downloading: $0.downloading,
+                                 complete: $0.complete, hasLocalError: $0.hasLocalError, verifying: $0.verifying)
+        }
+        for job in store.webDownloads.jobs {
+            items.append(.init(hashString: "web-" + job.id.uuidString, downloading: job.state == .running,
+                               complete: job.state == .done, hasLocalError: job.state == .failed, verifying: false))
+        }
+        let media = MediaSession.shared
+        for job in media.transfers {
+            items.append(.init(hashString: "media-" + job.id.uuidString,
+                               downloading: job.phase == .running && !media.downloadPaused,
+                               complete: job.phase == .done, hasLocalError: job.phase == .failed || job.phase == .cancelled,
+                               verifying: false))
+        }
+        statusIcon?.update(transfers: items)
     }
 
     @objc private func togglePopover() {
-        if completionPending { acknowledgeCompletion() }
-        if popover.isShown {
-            // Close before AppKit can re-anchor the panel while it animates out.
-            popover.animates = false
-            popover.close()
-            popover.animates = true
-        } else if ProcessInfo.processInfo.systemUptime - lastClose < 0.3 {
-            // A transient popover closes on mouse down outside it, before this mouse-up action.
-            // A click on the icon that just closed the panel must not open it again.
-            return
-        } else {
-            showPanel()
-        }
+        let event = NSApp.currentEvent
+        let settings = event?.type == .rightMouseUp ||
+            (event?.type == .leftMouseUp && event?.modifierFlags.contains(.control) == true)
+        handleStatusClick(settings: settings)
     }
 
+    func handleStatusClick(settings: Bool) {
+        guard let store else { return }
+        if !settings && completionPending { acknowledgeCompletion() }
+        if popover.isShown && store.settingsPresented == settings {
+            popover.close()
+            return
+        }
+        // A transient panel may already have closed on mouse-down.
+        if !popover.isShown && lastWasSettings == settings &&
+            ProcessInfo.processInfo.systemUptime - lastClose < 0.30 { return }
+        store.settingsPresented = settings
+        showPanel()
+    }
+
+    private var lastWasSettings = false
+
     func popoverDidClose(_ notification: Notification) {
+        lastWasSettings = store?.settingsPresented == true
         lastClose = ProcessInfo.processInfo.systemUptime
+        store?.settingsPresented = false
     }
 
     func showPanel() {
-        _ = NSRunningApplication.current.activate(options: [])
-        guard let button = item?.button, button.window != nil else { return }
-        if popover.isShown {
-            popover.contentViewController?.view.window?.makeKeyAndOrderFront(nil)
-            return
-        }
+        present(activate: true)
+    }
+
+    private func present(activate: Bool) {
+        guard let button = item?.button, let window = button.window,
+              let host = popover.contentViewController?.view else { return }
+        if activate && !NSApp.isActive { _ = NSRunningApplication.current.activate(options: []) }
         popover.appearance = NSApp.effectiveAppearance
-        popover.animates = false
-        popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
-        popover.contentViewController?.view.window?.makeKeyAndOrderFront(nil)
-        popover.animates = true
+        window.contentView?.layoutSubtreeIfNeeded()
+        host.layoutSubtreeIfNeeded()
+        resizeContent(to: host.fittingSize)
+        if !popover.isShown {
+            // An empty rect tracks the entire button, including changes in speed mode.
+            popover.show(relativeTo: .zero, of: button, preferredEdge: .minY)
+        }
+        if activate { host.window?.makeKey() }
+    }
+
+    // The clipboard feature is explicitly enabled by the owner. Offer the
+    // choices without activating Toreo or moving keyboard focus.
+    func offerMediaFormats() {
+        guard !popover.isShown else { return }
+        present(activate: false)
     }
 
     private func resizeContent(to size: CGSize) {
@@ -85,11 +123,6 @@ final class Indicators: NSObject, NSPopoverDelegate {
               abs(popover.contentSize.height - requested.height) > 0.5 ||
               abs(popover.contentSize.width - requested.width) > 0.5 else { return }
         popover.contentSize = requested
-    }
-
-    @objc private func reanchorPopover() {
-        guard popover.isShown, let button = item?.button, button.window != nil else { return }
-        popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
     }
 
     private static let completionAudio = NSSound(named: NSSound.Name("Pop"))?.copy() as? NSSound

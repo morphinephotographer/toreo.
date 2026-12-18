@@ -83,7 +83,12 @@ final class MenuBarIcon: NSObject {
         )
     }
 
-    func update(transfers: [Transfer]) {
+    struct Activity {
+        let hashString: String
+        let downloading, complete, hasLocalError, verifying: Bool
+    }
+
+    func update(transfers: [Activity]) {
         let now = ProcessInfo.processInfo.systemUptime
         let wasDownloading = downloadStartedAt != nil
         // Tracker warnings and errors (codes 1 and 2) do not stop a transfer, only local errors do.

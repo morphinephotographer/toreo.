@@ -5,6 +5,25 @@ work="${RILL_BUILD_DIR:-"$root/.build"}"
 source_dir="${TRANSMISSION_SOURCE:-"$work/transmission"}"
 cmake="${CMAKE:-cmake}"
 destination="${RILL_APP_PATH:-"$root/toreo..app"}"
+identity="${TOREO_SIGN_IDENTITY:--}"
+sign_mode="${TOREO_SIGN_MODE:-distribution}"
+case "$sign_mode" in
+  development)
+    if [[ "$identity" == "-" ]]; then identity="Apple Development"; fi
+    sign=(--force --sign "$identity" --timestamp=none)
+    ;;
+  distribution)
+    sign=(--force --sign "$identity")
+    if [[ "$identity" != "-" ]]; then sign+=(--options runtime --timestamp); fi
+    ;;
+  *) echo "TOREO_SIGN_MODE must be development or distribution." >&2; exit 2 ;;
+esac
+if [[ "$identity" != "-" ]]; then
+  if ! security find-identity -v -p codesigning | grep -F "$identity" >/dev/null; then
+    echo "Apple signing identity not found in the current keychain: $identity" >&2
+    exit 1
+  fi
+fi
 mkdir -p "$work"
 if [[ ! -e "$source_dir/.git" && ! -f "$source_dir/TOREO_SOURCE_REVISION" ]]; then
   git clone --branch 4.1.4 --depth 1 https://github.com/transmission/transmission.git "$source_dir"
@@ -60,9 +79,61 @@ xcrun swiftc ${macro_flags[@]+"${macro_flags[@]}"} -swift-version 6 -O -target a
   -module-cache-path "$work/module-cache" -import-objc-header "$root/Engine/Bridge.h" \
   -L "$app/Contents/Frameworks" -lRillEngine -Xlinker -rpath -Xlinker @executable_path/../Frameworks \
   "$root"/Sources/*.swift -o "$app/Contents/MacOS/Toreo"
-codesign --force --sign - "$app/Contents/Frameworks/libRillEngine.dylib"
-codesign --force --sign - "$app"
+bash "$root/tools/embed-media.sh" "$app"
+codesign "${sign[@]}" "$app/Contents/Frameworks/libRillEngine.dylib"
+if [[ "${TOREO_BUILD_SAFARI:-0}" == 1 ]]; then
+  xcodebuild -project "$root/Safari/ToreoSafari.xcodeproj" -target ToreoSafari \
+    -configuration Release CONFIGURATION_BUILD_DIR="$stage/safari" OBJROOT="$work/safari-objects" CODE_SIGNING_ALLOWED=NO build
+  mkdir -p "$app/Contents/PlugIns"
+  plugin="$app/Contents/PlugIns/ToreoSafari.appex"
+  ditto "$stage/safari/ToreoSafari.appex" "$plugin"
+  group="group.local.rill.torrent.safari"
+  if [[ "$identity" != "-" ]]; then
+    team="$(codesign -dv --verbose=4 "$app/Contents/Frameworks/libRillEngine.dylib" 2>&1 | sed -n 's/^TeamIdentifier=//p')"
+    if [[ ! "$team" =~ ^[A-Z0-9]{10}$ ]]; then
+      echo "An Apple signing identity with a team identifier is required." >&2
+      exit 1
+    fi
+    group="$team.local.rill.torrent.safari"
+  fi
+  for bundle in "$app" "$plugin"; do
+    /usr/libexec/PlistBuddy -c "Add :ToreoSafariAppGroup string $group" "$bundle/Contents/Info.plist"
+  done
+  for part in Extension Toreo; do
+    cp "$root/Safari/Native/$part.entitlements" "$stage/$part.entitlements"
+    /usr/libexec/PlistBuddy -c "Set :com.apple.security.application-groups:0 $group" "$stage/$part.entitlements"
+  done
+  codesign "${sign[@]}" --entitlements "$stage/Extension.entitlements" "$plugin"
+  codesign "${sign[@]}" --entitlements "$stage/Toreo.entitlements" "$app"
+else
+  codesign "${sign[@]}" "$app"
+fi
 codesign --verify --deep --strict "$app"
-mkdir -p "$(dirname "$destination")"
-ditto "$app" "$destination"
+parent="$(dirname "$destination")"
+mkdir -p "$parent"
+# Stage on the destination volume. Never overlay a bundle that can contain
+# leftover extensions from an earlier build.
+publish="$(mktemp -d "$parent/.toreo-publish.XXXXXX")"
+publish_cleanup() {
+  if [[ -e "$publish/previous.app" && ! -e "$destination" && ! -L "$destination" ]]; then
+    mv "$publish/previous.app" "$destination" || return
+  fi
+  rm -rf "$publish" "$stage"
+}
+trap publish_cleanup EXIT
+ditto "$app" "$publish/new.app"
+codesign --verify --deep --strict "$publish/new.app"
+if [[ -L "$destination" || ( -e "$destination" && ! -d "$destination" ) ]]; then
+  echo "Not an application bundle destination: $destination" >&2
+  exit 1
+fi
+if [[ -e "$destination" ]]; then
+  if [[ ! -f "$destination/Contents/Info.plist" ]] ||
+     [[ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$destination/Contents/Info.plist")" != "local.rill.torrent" ]]; then
+    echo "Refusing to replace an unrelated directory: $destination" >&2
+    exit 1
+  fi
+  mv "$destination" "$publish/previous.app"
+fi
+mv "$publish/new.app" "$destination"
 printf '%s\n' "$destination"

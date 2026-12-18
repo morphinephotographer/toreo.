@@ -6,56 +6,36 @@
 </p>
 
 <h1 align="center">toreo.</h1>
-<p align="center"><strong>English</strong> · <a href="README.uk.md">Українська</a> · <a href="README.ru.md">Русский</a></p>
+**English** · [Українська](README.uk.md) · [Русский](README.ru.md)
 
-A native menu bar torrent client for Apple Silicon. Add a torrent or magnet link, follow your downloads, and open the finished files from one compact Liquid Glass panel.
+**A download manager for the macOS menu bar.** Paste a file link and press Return, drop a torrent onto the panel, or choose video or audio for a supported media link. Track everything in one queue.
 
-<p align="center">
-  <a href="https://github.com/morphinephotographer/toreo./releases/download/v0.3.5-build11/Toreo-0.3.5-build11-macOS-arm64.dmg"><strong>Download DMG</strong></a>
-  &nbsp; · &nbsp;
-  <a href="https://github.com/morphinephotographer/toreo./releases/download/v0.3.5-build11/Toreo-0.3.5-build11-macOS-arm64.zip"><strong>Download ZIP</strong></a>
-</p>
-<p align="center"><sub>Apple Silicon · macOS 26 or later · English, Українська, Русский</sub></p>
+**Apple Silicon · macOS 26+ · English, Ukrainian, Russian**
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/settings-en-dark.png">
-  <img src="docs/images/settings-en-light.png" width="420" alt="toreo. settings in English">
-</picture>
+## Get started
 
-## Made for your menu bar
+1. In **Releases**, open **Toreo 1.0.0** and download `Toreo-1.0.0-Mac.zip`.
+2. Quit any running copy, unzip the archive and move **Toreo.app** to Applications. This build is ad-hoc signed and has no Apple notarization.
+3. Click the waves in the menu bar for downloads. Right-click the icon for settings.
 
-- Two waves animate while downloading and become an equals sign when paused.
-- Switch to horizontal download and upload speeds in Settings.
-- Add .torrent files, magnet links, or drag a file onto the panel.
-- Choose blue and mint, dark, monochrome, and previous Dock icon styles.
-- Automatically import new torrent files and restore your transfers after restarting.
-- Search transfers and torrent files, choose individual files, and move downloads to the Trash.
+## What you can download
 
-## Install
+- **Files** — HTTP and HTTPS links, including public single-file shares from Dropbox and Google Drive. Up to three web transfers run together. Resume requires a matching file and server support.
+- **Torrents** — add a magnet or .torrent, choose individual files, pause seeding or verify local data.
+- **Video and audio** — choose MP4 or M4A for supported links. The media tools are bundled. Clipboard suggestions are optional and configurable by site.
 
-1. Download the DMG and drag **toreo..app** to **Applications**, or unzip the ZIP and move the app there.
-2. Open the app and use its menu bar icon. Settings contains the language, Dock icon, and menu bar display options.
+## Work with the queue
 
-The download is ad-hoc signed and is not notarized by Apple. macOS may ask you to approve the app in System Settings → Privacy & Security.
+Move a waiting item to the front or pause all downloads. Drag a finished web or media file to Finder, or right-click to reveal it, copy the file or copy its path. Clearing history leaves downloaded files on disk.
 
-## Build from source
+## Privacy and limits
 
-Requires Xcode with Swift 6.2 or later, CMake, Git, and an Apple Silicon Mac. The build script fetches pinned Transmission sources and submodules.
+Toreo stores queue state, URLs and file locations locally. Shared links may include access keys. The app has no analytics or Toreo account. Downloads connect to the selected services, and BitTorrent connects to trackers and peers.
 
-```sh
-git clone https://github.com/morphinephotographer/toreo..git
-cd toreo.
-./build.sh
-```
+Login pages, confirmation screens and entire cloud folders may require a browser. The public ZIP does not include the Safari extension. To enable per-site capture, build the [Safari target](Safari/README.md) with your own Apple signing identity.
 
-## Local by design
+## Build
 
-Transfer state is stored locally in `~/Library/Application Support/Rill/Engine`. toreo. has no account or analytics service. BitTorrent connects directly to trackers and peers.
+Use an Apple Silicon Mac, Xcode with Swift 6.2+, CMake and Git. Prepare the [media tools](docs/media-build.md), then run `./build.sh`. The script fetches the pinned Transmission source. In the full source archive you can instead run `TRANSMISSION_SOURCE="$PWD/vendor/transmission" ./build.sh`.
 
-## License
-
-Original toreo. code and artwork are MIT licensed. The app includes Transmission and is distributed under GPLv3. See [LICENSE](LICENSE) and [third-party notices](THIRD_PARTY_NOTICES.md).
-
----
-
-Built by MORPHINE.
+[MIT](LICENSE) · [Transmission / GPLv3 & third-party notices](THIRD_PARTY_NOTICES.md)

@@ -298,6 +298,14 @@ actor Engine {
         }
     }
 
+    func clearFinished(_ hashes: Set<String>, includeSeeds: Bool) throws {
+        let eligible = try list().filter {
+            hashes.contains($0.hashString) && $0.complete &&
+            ($0.paused || (includeSeeds && [5,6].contains($0.status)))
+        }
+        try change(eligible.map(\.hashString), command: "torrent_remove")
+    }
+
     func change(_ hash: String, command: String) throws {
         try change([hash], command: command)
     }

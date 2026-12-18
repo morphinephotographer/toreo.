@@ -36,6 +36,20 @@ final class ToreoDelegate: NSObject, NSApplicationDelegate {
         store.indicators = Indicators(store: store)
         store.updateIndicators()
         store.start()
+        if ProcessInfo.processInfo.environment["RILL_STORE"] == nil {
+            store.webDownloads.onActivity = { [weak store] in store?.updateIndicators() }
+            MediaSession.shared.onActivity = { [weak store] in store?.updateIndicators() }
+            MediaSession.shared.onSuggestion = { [weak store] in store?.indicators?.offerMediaFormats() }
+            MediaSession.shared.monitor()
+            MediaSession.shared.pump()
+        }
+        // The Safari queue is not part of isolated tests. A handoff arriving
+        // before Transmission starts must still use the saved download folder.
+        if ProcessInfo.processInfo.environment["RILL_STORE"] == nil {
+            store.webDownloads.start {
+                UserDefaults.standard.string(forKey: "DownloadFolder") ?? store.preferences.downloadDir
+            }
+        }
         if let file = ProcessInfo.processInfo.environment["RILL_QUIT_CHECK"] {
             Task {
                 do { try await AppCheck.checkQuit(torrent: URL(fileURLWithPath: file)) }
@@ -43,7 +57,8 @@ final class ToreoDelegate: NSObject, NSApplicationDelegate {
             }
             return
         }
-        if ProcessInfo.processInfo.environment["RILL_APP_CHECK"] == nil {
+        if ProcessInfo.processInfo.environment["RILL_APP_CHECK"] == nil,
+           !ProcessInfo.processInfo.arguments.contains("--safari-handoff") {
             Task {
                 // Activate after Launch Services has finished registering this launch.
                 try? await Task.sleep(for: .milliseconds(200))
@@ -77,9 +92,13 @@ final class ToreoDelegate: NSObject, NSApplicationDelegate {
         let store = Store.shared
         store.indicators?.reset()
         store.indicators = nil
+        let mediaClosing = MediaSession.shared.stop()
+        let webClosing = store.webDownloads.stop()
         let closing = store.beginClose()
         Task.detached {
             await closing.value
+            await webClosing?.value
+            _ = await mediaClosing?.result
             // AppKit waits in a modal run loop after .terminateLater.
             RunLoop.main.perform(inModes: [.default, .modalPanel]) {
                 MainActor.assumeIsolated {

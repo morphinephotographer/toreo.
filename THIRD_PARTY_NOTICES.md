@@ -23,3 +23,15 @@ scripts. Build instructions are included in that archive.
 Transmission source and license
 https://github.com/transmission/transmission/tree/4.1.4
 https://github.com/transmission/transmission/blob/4.1.4/COPYING
+
+## Media tools in the 1.0.0 release
+
+The Media directory contains separate command-line programs invoked via Process.
+- yt-dlp 2026.12.12 (Unlicense), including yt-dlp-ejs and the third-party notices in yt-dlp/_internal/THIRD_PARTY_LICENSES.txt. https://github.com/yt-dlp/yt-dlp
+- Deno 2.9.9 (MIT). https://github.com/denoland/deno
+- FFmpeg and FFprobe 9.1, GPLv3-enabled Apple Silicon builds by Martin Riedl. https://ffmpeg.org/ and https://www.martin-riedl.de/
+
+License texts are in Media/Licenses.
+The release source archive includes Transmission and its submodules under
+vendor/transmission. Use TRANSMISSION_SOURCE="$PWD/vendor/transmission" to build.
+FFmpeg build recipe and version manifest: see docs/media-build.md.

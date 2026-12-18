@@ -1,0 +1,109 @@
+{
+  "default-configuration": "Release",
+  "configurations": [
+    "Debug",
+    "Release"
+  ],
+  "localizations": {
+    "development": "en",
+    "supported": [
+      "Base"
+    ]
+  },
+  "files": [
+    {
+      "path": "Native/SafariWebExtensionHandler.swift",
+      "target-membership": [
+        "ToreoSafari/compile-sources"
+      ]
+    },
+    {
+      "path": "../Sources/SafariHandoff.swift",
+      "target-membership": [
+        "ToreoSafari/compile-sources"
+      ]
+    },
+    {
+      "path": "Extension/background.js",
+      "target-membership": [
+        "ToreoSafari/resources"
+      ]
+    },
+    {
+      "path": "Extension/capture.js",
+      "target-membership": [
+        "ToreoSafari/resources"
+      ]
+    },
+    {
+      "path": "Extension/manifest.json",
+      "target-membership": [
+        "ToreoSafari/resources"
+      ]
+    },
+    {
+      "path": "Extension/popup.html",
+      "target-membership": [
+        "ToreoSafari/resources"
+      ]
+    },
+    {
+      "path": "Extension/popup.js",
+      "target-membership": [
+        "ToreoSafari/resources"
+      ]
+    },
+    {
+      "path": "Extension/toolbar-waves.svg",
+      "target-membership": [
+        "ToreoSafari/resources"
+      ]
+    },
+    {
+      "path": "Extension/waves.svg",
+      "target-membership": [
+        "ToreoSafari/resources"
+      ]
+    },
+    {
+      "kind": "group",
+      "name": "Products",
+      "children": [
+        {
+          "path": "<PRODUCTS>/ToreoSafari.appex",
+          "id": "0D1CB68330CE80DC0060B92B",
+          "type": "wrapper.app-extension",
+          "index": false
+        }
+      ]
+    }
+  ],
+  "targets": [
+    {
+      "name": "ToreoSafari",
+      "id": "0D1CB68230CE80DC0060B92B",
+      "product": "Products/ToreoSafari.appex",
+      "product-type": "app-extension",
+      "build-phases": [
+        "compile-sources",
+        "frameworks",
+        "resources"
+      ],
+      "build-settings": {
+        "ALWAYS_SEARCH_USER_PATHS": "NO",
+        "CODE_SIGN_STYLE": "Manual",
+        "CODE_SIGNING_ALLOWED": "NO",
+        "APPLICATION_EXTENSION_API_ONLY": "YES",
+        "INFOPLIST_FILE": "Native/Info.plist",
+        "GENERATE_INFOPLIST_FILE": "NO",
+        "MACOSX_DEPLOYMENT_TARGET": "26.0",
+        "PRODUCT_BUNDLE_IDENTIFIER": "local.rill.torrent.safari.downloads",
+        "PRODUCT_NAME": "ToreoSafari",
+        "SWIFT_VERSION": "5.0",
+        "SDKROOT": "macosx",
+        "SKIP_INSTALL": "YES",
+        "ARCHS": "arm64"
+      }
+    }
+  ]
+}

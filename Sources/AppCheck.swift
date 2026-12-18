@@ -247,7 +247,9 @@ enum AppCheck {
             }
         }
         defer { NotificationCenter.default.removeObserver(observer) }
-        try Snapshot.click(in: window, at: NSPoint(x: 340, y: 36))
+        store.settingsPresented = true
+        try await Task.sleep(for: .milliseconds(350))
+        try Snapshot.click(in: window, at: NSPoint(x: 336, y: 36))
         try await Task.sleep(for: .seconds(25))
         throw RillError("Кнопка выключения не завершила приложение.")
     }

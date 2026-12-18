@@ -1,0 +1,33 @@
+{
+  "manifest_version": 3,
+  "name": "Toreo Downloads",
+  "version": "1.0.8",
+  "description": "Send direct file downloads to Toreo for Mac.",
+  "permissions": [
+    "nativeMessaging",
+    "contextMenus",
+    "activeTab",
+    "scripting",
+    "storage"
+  ],
+  "optional_host_permissions": [
+    "https://*/*",
+    "http://*/*"
+  ],
+  "background": {
+    "scripts": [
+      "background.js"
+    ]
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Toreo Downloads",
+    "default_icon": {
+      "16": "toolbar-waves.svg",
+      "32": "toolbar-waves.svg"
+    }
+  },
+  "icons": {
+    "128": "waves.svg"
+  }
+}

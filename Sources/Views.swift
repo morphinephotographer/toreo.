@@ -184,6 +184,7 @@ struct PreferencesPanel: View {
                     store.menuBarShowsSpeeds.toggle()
                 }
                 choiceRow("Иконка Dock", value: store.dockIcon.title, symbol: "dock.rectangle", action: store.cycleDockIcon)
+                mediaCaptureRow
             }
 
             if let message = store.message ?? store.autoImportError {
@@ -191,18 +192,56 @@ struct PreferencesPanel: View {
             }
             Spacer(minLength: 0)
             HStack(spacing: 8) {
-                Text(verbatim: "Created by MORPHINE")
+                Text(verbatim: "Toreo")
                 if !buildVersion.isEmpty {
                     Text(verbatim: "·")
                         .accessibilityHidden(true)
                     Text(verbatim: buildVersion)
                         .monospacedDigit()
                 }
+                Spacer(minLength: 4)
+                MenuCircle(tr("Выйти из toreo."), symbol: "power") { NSApp.terminate(nil) }
+                    .help(tr("Выйти из toreo."))
             }
             .font(.caption2)
             .foregroundStyle(.secondary)
-            .frame(maxWidth: .infinity)
+            .padding(.horizontal, MenuGrid.cardInset)
         }
+    }
+
+    private var mediaCaptureRow: some View {
+        @Bindable var media = MediaSession.shared
+        let label = mediaText("Copied media links", "Медиассылки из буфера", "Медіапосилання з буфера")
+        let state = media.paused
+            ? mediaText("Paused while CopyBar is open", "Пауза, пока открыт CopyBar", "Пауза, поки відкритий CopyBar")
+            : mediaText("Sites", "Сайты", "Сайти") + ": " + String(media.sites.count)
+        return HStack(spacing: MenuGrid.gutter) {
+            MenuCircle(label, symbol: media.enabled ? "checkmark" : "doc.on.clipboard", localized: false) {
+                media.enabled.toggle()
+            }
+            .accessibilityValue(media.enabled ? mediaText("On", "Включено", "Увімкнено") : mediaText("Off", "Выключено", "Вимкнено"))
+            TransferRowText(title: label, detail: state)
+            Menu {
+                ForEach(MediaLink.sites, id: \.self) { site in
+                    Toggle(site, isOn: Binding(
+                        get: { media.sites.contains(site) },
+                        set: { if $0 { media.sites.insert(site) } else { media.sites.remove(site) } }))
+                }
+            } label: {
+                Image(systemName: "ellipsis")
+                    .font(.system(size: 16, weight: .semibold))
+                    .frame(width: MenuGrid.control, height: MenuGrid.control)
+                    .contentShape(Circle())
+                    .accessibilityLabel(mediaText("Sites", "Сайты", "Сайти"))
+            }
+            .menuStyle(.button)
+            .menuIndicator(.hidden)
+            .buttonStyle(ClearGlassButtonStyle(compact: true))
+            .focusEffectDisabled()
+            .fixedSize()
+            .help(mediaText("Select sites", "Выбрать сайты", "Вибрати сайти"))
+        }
+        .transferCard()
     }
 
     private func choiceRow(_ title: String, value: String, symbol: String, action: @escaping () -> Void) -> some View {
